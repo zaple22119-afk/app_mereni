@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="cs">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Monitor Vitálních Funkcí</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0d1117;
+            color: #e6edf3;
+            font-family: sans-serif;
+            margin: 0;
+            padding: 16px;
+        }
+
+        h1 {
+            font-size: 1.1rem;
+            margin: 0 0 16px 0;
+            color: #e6edf3;
+            letter-spacing: 0.03em;
+        }
+
+        /* Setup sekce */
+        .setup-box {
+            background: #161b22;
+            padding: 16px;
+            border-radius: 12px;
+            border: 1px solid #21262d;
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            color: #8b949e;
+            font-weight: bold;
+            font-size: 0.85rem;
+        }
+
+        input[type="text"] {
+            background: #0d1117;
+            color: #e6edf3;
+            border: 1px solid #30363d;
+            padding: 12px;
+            font-size: 1rem;
+            border-radius: 8px;
+            width: 100%;
+            margin-bottom: 12px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: #58a6ff;
+        }
+
+        /* Stav systému */
+        .status-text {
+            font-weight: bold;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 12px;
+            font-size: 0.95rem;
+        }
+
+        .status-ready {
+            background: rgba(56, 139, 253, 0.15);
+            color: #58a6ff;
+            border: 1px solid rgba(56, 139, 253, 0.4);
+        }
+
+        .status-run {
+            background: rgba(46, 160, 67, 0.15);
+            color: #56d364;
+            border: 1px solid rgba(46, 160, 67, 0.4);
+        }
+
+        /* Tlačítka */
+        button {
+            color: white;
+            border: none;
+            padding: 14px 20px;
+            font-size: 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+            margin-top: 6px;
+            min-height: 50px;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        .btn-start {
+            background: #238636;
+        }
+
+        .btn-start:hover,
+        .btn-start:active {
+            background: #2ea043;
+        }
+
+        .btn-csv {
+            background: #1f6feb;
+            margin-top: 10px;
+        }
+
+        .btn-csv:hover,
+        .btn-csv:active {
+            background: #388bfd;
+        }
+
+        button:disabled,
+        input[type="text"]:disabled {
+            background: #21262d !important;
+            color: #8b949e !important;
+            cursor: not-allowed;
+            border-color: #30363d;
+        }
+
+        /* Karty s hodnotami */
+        .cards-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .card {
+            background: #161b22;
+            border: 1px solid #21262d;
+            border-radius: 12px;
+            padding: 14px 8px;
+            text-align: center;
+        }
+
+        .val {
+            font-size: clamp(1.4rem, 5vw, 2.2rem);
+            font-weight: bold;
+            font-family: monospace;
+            line-height: 1.2;
+        }
+
+        .card-label {
+            color: #8b949e;
+            font-size: 0.72rem;
+            margin-top: 5px;
+            line-height: 1.3;
+        }
+
+        .red { color: #ff7b72; }
+        .blu { color: #79c0ff; }
+        .grn { color: #56d364; }
+
+        /* Graf */
+        .chart-container {
+            background: #161b22;
+            border: 1px solid #21262d;
+            border-radius: 12px;
+            padding: 16px;
+            height: 260px;
+        }
+
+        /* Tablet a desktop — boční rozložení */
+        @media (min-width: 640px) {
+            body {
+                padding: 20px;
+                max-width: 900px;
+                margin: 0 auto;
+            }
+
+            h1 {
+                font-size: 1.5rem;
+            }
+
+            .top-row {
+                display: flex;
+                gap: 16px;
+                margin-bottom: 16px;
+            }
+
+            .top-row .setup-box {
+                flex: 2;
+                margin-bottom: 0;
+            }
+
+            .top-row .status-box {
+                flex: 1;
+            }
+
+            .cards-row {
+                gap: 14px;
+            }
+
+            .card {
+                padding: 20px 12px;
+            }
+
+            .val {
+                font-size: 2.2rem;
+            }
+
+            .card-label {
+                font-size: 0.85rem;
+            }
+
+            .chart-container {
+                height: 340px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>◈ MONITOR VITÁLNÍCH FUNKCÍ</h1>
+
+    <!-- Mobil: bloky pod sebou. Desktop: vedle sebe -->
+    <div class="top-row">
+        <div class="setup-box">
+            <label>Jméno pacienta:</label>
+            <input type="text" id="patientInput" placeholder="Napište jméno pacienta...">
+
+            <label>Měřicí přístroj:</label>
+            <button id="connectBtn" class="btn-start">▶ START MĚŘENÍ (BLUETOOTH)</button>
+        </div>
+
+        <div class="setup-box status-box">
+            <label>Stav systému</label>
+            <div id="statusBox" class="status-text status-ready">⏹ Připraveno</div>
+            <button id="csvBtn" class="btn-csv" disabled>💾 ULOŽIT DO CSV</button>
+        </div>
+    </div>
+
+    <div class="cards-row">
+        <div class="card">
+            <div id="tepVal" class="val red">--</div>
+            <div class="card-label">TEP (BPM)</div>
+        </div>
+        <div class="card">
+            <div id="kyslikVal" class="val blu">-- %</div>
+            <div class="card-label">KYSLÍK (SpO2)</div>
+        </div>
+        <div class="card">
+            <div id="casVal" class="val grn">--:--:--</div>
+            <div class="card-label">ČAS ZÁZNAMU</div>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="vitalChart"></canvas>
+    </div>
+
+    <script>
+        let port;
+        let reader;
+        let inputBuffer = "";
+        let csvDataStore = [];
+
+        const ctx = document.getElementById('vitalChart').getContext('2d');
+        const vitalChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: 'Tep (BPM)', data: [], borderColor: '#ff7b72', backgroundColor: 'transparent', tension: 0.3, yAxisID: 'y', pointRadius: 3 },
+                    { label: 'Kyslík (SpO2 %)', data: [], borderColor: '#79c0ff', backgroundColor: 'transparent', tension: 0.3, yAxisID: 'y1', pointRadius: 3 }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        grid: { color: '#21262d' },
+                        ticks: { color: '#8b949e', font: { size: 10 }, maxTicksLimit: 6 }
+                    },
+                    y: {
+                        position: 'left',
+                        grid: { color: '#21262d' },
+                        ticks: { color: '#ff7b72', font: { size: 10 } },
+                        min: 40, max: 160
+                    },
+                    y1: {
+                        position: 'right',
+                        grid: { drawOnChartArea: false },
+                        ticks: { color: '#79c0ff', font: { size: 10 } },
+                        min: 80, max: 100
+                    }
+                },
+                plugins: {
+                    legend: {
+                        labels: { color: '#e6edf3', font: { size: 12 }, boxWidth: 14 }
+                    }
+                }
+            }
+        });
+
+        document.getElementById('connectBtn').addEventListener('click', async () => {
+            if (!('serial' in navigator)) {
+                alert("Tvůj prohlížeč nepodporuje Web Serial API. Spusť to v Google Chrome.");
+                return;
+            }
+
+            try {
+                port = await navigator.serial.requestPort();
+                await port.open({ baudRate: 9600 });
+
+                document.getElementById('statusBox').innerText = "▶ Měření probíhá...";
+                document.getElementById('statusBox').className = "status-text status-run";
+                document.getElementById('connectBtn').disabled = true;
+                document.getElementById('patientInput').disabled = true;
+                document.getElementById('csvBtn').disabled = false;
+
+                csvDataStore = [];
+
+                const textDecoder = new TextDecoderStream();
+                const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+                reader = textDecoder.readable.getReader();
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+
+                    if (value) {
+                        inputBuffer += value;
+
+                        if (inputBuffer.includes("\n")) {
+                            let radek = inputBuffer.trim();
+                            inputBuffer = "";
+
+                            if (radek.includes(",")) {
+                                let casti = radek.split(",");
+                                let tep = parseInt(casti[0].trim());
+                                let kyslik = parseInt(casti[1].trim());
+
+                                if (tep >= 40 && tep <= 200 && kyslik >= 90 && kyslik <= 100) {
+                                    let nyni = new Date();
+                                    let casText = nyni.toTimeString().split(' ')[0];
+                                    let jmenoZInputu = document.getElementById('patientInput').value.trim() || "Anonymni";
+
+                                    document.getElementById('tepVal').innerText = tep;
+                                    document.getElementById('kyslikVal').innerText = kyslik + " %";
+                                    document.getElementById('casVal').innerText = casText;
+
+                                    csvDataStore.push({ Pacient: jmenoZInputu, Cas: casText, Tep: tep, Kyslik: kyslik });
+
+                                    vitalChart.data.labels.push(casText);
+                                    vitalChart.data.datasets[0].data.push(tep);
+                                    vitalChart.data.datasets[1].data.push(kyslik);
+
+                                    if (vitalChart.data.labels.length > 20) {
+                                        vitalChart.data.labels.shift();
+                                        vitalChart.data.datasets[0].data.shift();
+                                        vitalChart.data.datasets[1].data.shift();
+                                    }
+
+                                    vitalChart.update();
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error(error);
+                alert("Připojení selhalo nebo bylo zrušeno.");
+                document.getElementById('statusBox').innerText = "⏹ Připraveno";
+                document.getElementById('statusBox').className = "status-text status-ready";
+                document.getElementById('connectBtn').disabled = false;
+                document.getElementById('patientInput').disabled = false;
+            }
+        });
+
+        document.getElementById('csvBtn').addEventListener('click', () => {
+            if (csvDataStore.length === 0) {
+                alert("Zatím nebyla nasbírána žádná data k exportu.");
+                return;
+            }
+
+            let csvContent = "data:text/csv;charset=utf-8,Pacient,Cas,Tep (BPM),Kyslik (SpO2 %)\n";
+            csvDataStore.forEach(row => {
+                csvContent += `${row.Pacient},${row.Cas},${row.Tep},${row.Kyslik}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const downloadAnchor = document.createElement("a");
+
+            let jmenoSouboru = document.getElementById('patientInput').value.trim() || "Anonymni";
+            jmenoSouboru = jmenoSouboru.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+            let dnes = new Date().toISOString().slice(0, 10);
+            downloadAnchor.setAttribute("href", encodedUri);
+            downloadAnchor.setAttribute("download", `mereni_${jmenoSouboru}_${dnes}.csv`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            document.body.removeChild(downloadAnchor);
+        });
+    </script>
+</body>
+
+</html>
